@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Учусь печатать вслепую</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;background:#FFF7ED;color:#1c1917;padding:16px;padding-bottom:100px}
+h1{font-size:23px}
+.sub{color:#a8a29e;font-size:13px;margin-top:4px}
+.card{background:#fff;border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.progress{height:8px;background:#eee;border-radius:99px;overflow:hidden;margin:10px 0}
+.progress div{height:100%;background:#f97316;width:10%}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pill{padding:8px 12px;border-radius:99px;border:1px solid #e7e5e4;background:#fff;cursor:pointer}
+.pill.active{background:#111;color:#fff}
+.pill.done{background:#dcfce7}
+.target{font-size:20px;line-height:1.6;min-height:80px}
+.target span{padding:1px 2px;border-radius:4px}
+.correct{color:#a8a29e}
+.incorrect{color:#dc2626;background:#fee2e2}
+.current{background:#fef3c7;outline:1px solid #fbbf24}
+input{width:100%;padding:14px;border:1.5px solid #e7e5e4;border-radius:14px;font-size:18px;margin-top:12px}
+.stats{display:flex;gap:12px;margin:10px 0;font-size:14px;color:#57534e}
+.btn{width:100%;padding:14px;border:none;border-radius:14px;background:#111;color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:10px}
+.btn.secondary{background:#f5f5f4;color:#111}
+.kb{margin-top:14px}
+.kb-row{display:flex;justify-content:center;gap:4px;margin:4px 0}
+.key{flex:1;max-width:38px;height:42px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;background:#f5f5f4;border:1px solid #e7e5e4}
+.key.active{background:#f97316;color:#fff;transform:scale(1.15)}
+.hint{font-size:13px;color:#a8a29e;text-align:center;margin-top:10px;line-height:1.5}
+.small{font-size:12px;color:#a8a29e}
+</style>
+</head>
+<body>
+<h1>⌨️ Учусь печатать вслепую</h1>
+<div class="sub">10 уроков • По 10 минут в день • Глаза боятся, а руки делают</div>
+<div class="progress"><div id="prog"></div></div>
+<div id="progText" class="small">Урок 1 из 10</div>
+
+<div class="card">
+<div style="font-weight:700" id="lessonTitle">Урок 1: ФЫВА ОЛДЖ</div>
+<div class="small" id="lessonDesc">Поставь пальцы на ФЫВА ОЛДЖ - это домик</div>
+<div class="pills" id="pills"></div>
+<div class="target" id="target"></div>
+<input id="inp" placeholder="Печатай тут, не смотря на клавиатуру..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+<div class="stats"><span id="wpm">WPM: 0</span><span id="acc">Точность: 100%</span><span id="time">Время: 0с</span></div>
+<div class="kb" id="keyboard"></div>
+<div class="hint">Не смотри на клавиатуру. Пальцы помнят лучше, чем глаза.<br>Точность 90%+ = переход к следующему уроку.</div>
+<button class="btn" id="nextBtn">Следующий урок →</button>
+</div>
+
+<div class="card" style="border:2px dashed #f97316">
+<div style="font-weight:700">📅 Ежедневный челлендж</div>
+<div class="small">Одна фраза в день. Серия: <b id="streak">0 дней</b></div>
+<div style="font-size:18px;margin:10px 0">Шымкент вечером пахнет самсой и свежим хлебом.</div>
+<input id="dailyInp" placeholder="Напечатай фразу дня...">
+<button class="btn secondary" id="dailyBtn">Готово на сегодня ✅</button>
+<div id="dailyMsg" class="small" style="margin-top:8px"></div>
+</div>
+
+<script>
+if(window.Telegram && Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand();}
+const lessons=[
+{title:"Урок 1: ФЫВА ОЛДЖ",desc:"Поставь пальцы на ФЫВА ОЛДЖ - это домик",text:"фыва олдж авыф одлж фыва олдж выа олдж"},
+{title:"Урок 2: + П Р",desc:"Добавляем П и Р",text:"прап рпар фыва пр олдж апр рпа фыва"},
+{title:"Урок 3: + Е Н Г Ш",desc:"Средние пальцы: Е Н Г Ш",text:"енег шнг фыва енг шен гш олдж ене"},
+{title:"Урок 4: + У К",desc:"Безымянные: У К",text:"укук куук фыва у олдж к уку фыва"},
+{title:"Урок 5: + Ц Й Ч С",desc:"Мизинцы: Ц Й Ч С",text:"цйчс йцч фыва цй олдж чс йц фыва"},
+{title:"Урок 6: + Б Ю",desc:"Нижний ряд: Б Ю",text:"бюб юбю фыва бю олдж юб бю фыва"},
+{title:"Урок 7: Весь нижний",desc:"Я Ч С М И Т Ь Б Ю",text:"ячс мит ьбю ячс мить бю яч фыва"},
+{title:"Урок 8: Весь верхний",desc:"Й Ц У К Е Н Г Ш Щ З Х",text:"йцук енг шщз хйцукенгшщзхъ йцук"},
+{title:"Урок 9: Слова",desc:"Печатаем простые слова",text:"мама папа хлеб вода свет дом кот сад лес мир"},
+{title:"Урок 10: Фразы",desc:"Твои первые фразы вслепую",text:"глаза боятся а руки делают шымкент вечером пахнет самсой"},
+];
+let cur=0,startTime=null,completed=new Set();
+let streak=parseInt(localStorage.getItem('streak')||'0');
+document.getElementById('streak').textContent=streak+' дней';
+const kbRows=[["й","ц","у","к","е","н","г","ш","щ","з","х","ъ"],["ф","ы","в","а","п","р","о","л","д","ж","э"],["я","ч","с","м","и","т","ь","б","ю","."]];
+function renderPills(){const el=document.getElementById('pills');el.innerHTML='';lessons.forEach((l,i)=>{const b=document.createElement('button');b.className='pill'+(i===cur?' active':'')+(completed.has(i)?' done':'');b.textContent=i+1;b.onclick=()=>{cur=i;loadLesson()};el.appendChild(b)})}
+function renderKeyboard(active){const kb=document.getElementById('keyboard');kb.innerHTML='';kbRows.forEach(row=>{const r=document.createElement('div');r.className='kb-row';row.forEach(ch=>{const d=document.createElement('div');d.className='key'+(ch===active?' active':'');d.textContent=ch;r.appendChild(d)});kb.appendChild(r)})}
+function loadLesson(){const l=lessons[cur];document.getElementById('lessonTitle').textContent=l.title;document.getElementById('lessonDesc').textContent=l.desc;document.getElementById('prog').style.width=((cur+1)/10*100)+'%';document.getElementById('progText').textContent=`Урок ${cur+1} из 10`;document.getElementById('inp').value='';startTime=null;renderTarget();renderPills();renderKeyboard('')}
+function renderTarget(){const target=lessons[cur].text;const typed=document.getElementById('inp').value;const el=document.getElementById('target');el.innerHTML='';target.split('').forEach((ch,i)=>{const s=document.createElement('span');if(i<typed.length){s.className=typed[i]===ch?'correct':'incorrect'}else if(i===typed.length){s.className='current'}s.textContent=ch;el.appendChild(s)});if(typed.length>0)renderKeyboard(target[typed.length]||'');if(startTime){const elapsed=(Date.now()-startTime)/1000;const correct=typed.split('').filter((c,i)=>c===target[i]).length;const wpm=elapsed>0?Math.round((correct/5)/(elapsed/60)):0;const acc=typed.length?Math.round(correct/typed.length*100):100;document.getElementById('wpm').textContent='WPM: '+wpm;document.getElementById('acc').textContent='Точность: '+acc+'%';document.getElementById('time').textContent='Время: '+Math.round(elapsed)+'с';if(typed===target&&acc>=90){completed.add(cur);if(window.Telegram&&Telegram.WebApp.HapticFeedback)Telegram.WebApp.HapticFeedback.notificationOccurred('success');setTimeout(()=>{if(cur<9){cur++;loadLesson()}else{alert('Ты прошла все 10 уроков! 🎉 Теперь каждый день делай челлендж.')} },800)}}}
+document.getElementById('inp').addEventListener('input',e=>{if(!startTime&&e.target.value.length>0)startTime=Date.now();renderTarget();if(window.Telegram&&Telegram.WebApp.HapticFeedback)Telegram.WebApp.HapticFeedback.impactOccurred('light')});
+document.getElementById('nextBtn').onclick=()=>{if(cur<9){cur++;loadLesson()}};
+document.getElementById('dailyBtn').onclick=()=>{streak++;localStorage.setItem('streak',streak);document.getElementById('streak').textContent=streak+' дней';document.getElementById('dailyMsg').innerHTML='Готово на сегодня! Руки помнят больше, чем вчера ✨';if(window.Telegram&&Telegram.WebApp.HapticFeedback)Telegram.WebApp.HapticFeedback.notificationOccurred('success')};
+loadLesson();
+</script>
+</body>
+</html>
